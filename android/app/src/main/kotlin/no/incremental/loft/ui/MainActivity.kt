@@ -7,12 +7,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.ui.res.stringResource
-import no.incremental.loft.R
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
@@ -46,15 +41,7 @@ class MainActivity : ComponentActivity() {
                         Screen.SETTINGS -> SettingsScreen(vm)
                         Screen.CAMERA_FOLDER -> CameraFolderScreen(vm)
                     }
-                    vm.pendingPairing?.let { p ->
-                        AlertDialog(
-                            onDismissRequest = { vm.pendingPairing = null },
-                            title = { Text(stringResource(R.string.pair_replace_title, p.name)) },
-                            text = { Text(stringResource(R.string.pair_replace_body, vm.loft.prefs.pairing?.name ?: "")) },
-                            confirmButton = { TextButton(onClick = { vm.confirmPendingPairing() }) { Text(stringResource(R.string.pair_replace_confirm)) } },
-                            dismissButton = { TextButton(onClick = { vm.pendingPairing = null }) { Text(stringResource(R.string.cancel)) } },
-                        )
-                    }
+                    vm.pendingPairing?.let { p -> PairingConfirmDialog(vm, p) }
                 }
             }
         }

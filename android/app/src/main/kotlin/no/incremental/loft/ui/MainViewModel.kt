@@ -24,7 +24,9 @@ import no.incremental.loft.core.GatewayException
 import no.incremental.loft.core.Item
 import no.incremental.loft.core.LoginResult
 import no.incremental.loft.core.LoopState
+import no.incremental.loft.core.LinkPlan
 import no.incremental.loft.core.Pairing
+import no.incremental.loft.core.PairingLinks
 import no.incremental.loft.core.PairingException
 import no.incremental.loft.core.StoredToken
 import no.incremental.loft.core.SyncError
@@ -78,39 +80,68 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     // ── pairing ──────────────────────────────────────────────────────────
 
-    /** A pairing link opened while signed in to another gateway: asks first. */
+    /**
+     * A pairing link waiting for the person's yes (0.2.x security update):
+     * every link asks first, showing the gateway's name, home address, outside address and key fingerprint.
+     * [pendingPlan] is null while the signed-in gateway is asked (over the pinned home route) whether the link is its
+     * own.
+     */
     var pendingPairing by mutableStateOf<Pairing?>(null)
+    var pendingPlan by mutableStateOf<LinkPlan?>(null)
+    private var planJob: kotlinx.coroutines.Job? = null
 
-    /** The App Link: re-pairing the same gateway just updates it; another gateway asks first. */
+    /** The App Link or loft:// link: parsed, then planned and shown; nothing changes before the yes. */
     fun openPairingLink(text: String) {
         val p = try {
             Pairing.parse(text)
         } catch (e: PairingException) {
-            if (!loft.isSignedIn) acceptPairing(text) else snack = pairingMessage(e)
+            if (!loft.isSignedIn) {
+                screen = Screen.PAIR                     // from the welcome screen: show why on the pairing screen
+                pairError = pairingMessage(e)
+            } else snack = pairingMessage(e)
             return
         }
-        val cur = loft.prefs.pairing
-        when {
-            cur != null && loft.isSignedIn && cur.lanUrl == p.lanUrl -> loft.prefs.pairing = p
-            loft.isSignedIn -> pendingPairing = p
-            else -> acceptPairing(text)
+        offerPairing(p)
+    }
+
+    private fun offerPairing(p: Pairing) {
+        if (pendingPairing == p) return                  // the camera sees the same code in every frame
+        planJob?.cancel()
+        pendingPairing = p
+        pendingPlan = null
+        planJob = viewModelScope.launch {
+            pendingPlan = PairingLinks.plan(loft.prefs.pairing, loft.isSignedIn, p, loft.client())
         }
     }
 
-    fun confirmPendingPairing() {
-        pendingPairing?.let { loft.pair(it) }
+    fun cancelPendingPairing() {
+        planJob?.cancel()
         pendingPairing = null
-        stack = emptyList()
-        items = emptyList()
-        screen = Screen.SIGN_IN
+        pendingPlan = null
     }
 
-    /** A scanned code, an opened link or a pasted text. true = paired. */
+    /** The yes: a confirmed update keeps the sign-in; a new pairing signs out of the old gateway first. */
+    fun confirmPendingPairing() {
+        val plan = pendingPlan ?: return
+        cancelPendingPairing()
+        viewModelScope.launch {
+            PairingLinks.apply(plan,
+                signOut = { loft.signOut() },
+                store = { loft.prefs.pairing = it },
+                pairNew = { loft.pair(it) })
+            if (plan is LinkPlan.Keep) return@launch
+            pairError = null
+            signInError = null
+            stack = emptyList()
+            items = emptyList()
+            screen = Screen.SIGN_IN
+        }
+    }
+
+    /** A scanned code or a pasted text: parsed, then the same confirm as a link. true = understood. */
     fun acceptPairing(text: String): Boolean = try {
-        loft.pair(Pairing.parse(text))
+        offerPairing(Pairing.parse(text))
         pairError = null
-        signInError = null
-        screen = Screen.SIGN_IN
         true
     } catch (e: PairingException) {
         pairError = pairingMessage(e)

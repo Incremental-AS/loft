@@ -8,7 +8,7 @@
 # written to SOURCES.txt there. Building is not releasing: nothing here uploads anything.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-VERSION=${VERSION:-0.2.0}
+VERSION=${VERSION:-0.2.2}
 ARCHES=${ARCHES:-amd64 arm64}
 TOOLS=${LOFT_TOOLS:-$HOME/tools/loft-packaging}
 NFPM=${NFPM:-$(command -v nfpm || echo "$HOME/tools/bin/nfpm")}

@@ -50,6 +50,12 @@ class AppFlowTest {
         // The App Link: https://loft.incremental.no/pair#<payload>
         val open = Intent(Intent.ACTION_VIEW, Uri.parse(TestGateway.link())).setClass(ctx, MainActivity::class.java)
         ActivityScenario.launch<MainActivity>(open).use {
+            // Every link asks first (0.2.x security update): the name, both addresses and the key fingerprint, then Pair.
+            compose.waitUntilAtLeastOneExists(hasTestTag("confirmPair"), 10_000)
+            assertNull(loft.prefs.pairing)
+            compose.onNodeWithTag("pairFingerprint").assertExists()
+            compose.onNodeWithTag("confirmPair").performClick()
+            compose.waitUntil(10_000) { loft.prefs.pairing != null }
             assertEquals(Pairing.parse(TestGateway.link()), loft.prefs.pairing)
 
             compose.onNodeWithTag("user").performTextInput(TestGateway.user)

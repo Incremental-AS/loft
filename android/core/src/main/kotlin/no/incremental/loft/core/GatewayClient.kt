@@ -185,6 +185,20 @@ class GatewayClient(
     /** Current pins of the direct key, over whichever route is trusted right now. */
     suspend fun identity(): Identity = call("GET", "v1/identity", auth = false, timeoutMs = 10_000)
 
+    /**
+     * What the gateway itself says a pairing link for it holds, read over the pinned home route only (the stored
+     * pins, never the outside address, never a fallback): null when home does not answer, the key does not match, or
+     * the gateway is older and does not say ([PairingLinks]).
+     */
+    suspend fun homePairing(timeoutMs: Long = 5_000): Pairing? = try {
+        val id: Identity = call("GET", "v1/identity", auth = false, fixed = selector.home, timeoutMs = timeoutMs)
+        id.pairing?.let { Pairing.fromJson(it.toString()) }
+    } catch (c: CancellationException) {
+        throw c
+    } catch (e: Exception) {
+        null
+    }
+
     // ── auth ────────────────────────────────────────────────────────────
 
     @Serializable private data class LoginBody(val user: String, val password: String, val device_name: String)

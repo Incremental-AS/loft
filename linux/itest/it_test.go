@@ -279,7 +279,7 @@ func TestPairLoginMountReadWrite(t *testing.T) {
 		env := w.env
 		w.env = append(append([]string{}, env...), "XDG_CONFIG_HOME="+filepath.Join(t.TempDir(), "c"))
 		defer func() { w.env = env }()
-		out := w.must("", "pair", bad.Link())
+		out := w.must("", "pair", "--yes", bad.Link())
 		if !strings.Contains(out, "does NOT match") {
 			t.Fatalf("no pin warning: %s", out)
 		}
@@ -289,7 +289,7 @@ func TestPairLoginMountReadWrite(t *testing.T) {
 		}
 	})
 
-	out := w.must("", "pair", w.link)
+	out := w.must("", "pair", "--yes", w.link)
 	if !strings.Contains(out, "its key matches") {
 		t.Fatalf("pair: %s", out)
 	}

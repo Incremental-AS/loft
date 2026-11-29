@@ -1,6 +1,9 @@
 package gateway
 
-import "time"
+import (
+	"encoding/json"
+	"time"
+)
 
 // Wire models. gateway/loft_gateway/api.py + service.py are the source of truth; the
 // shapes match LoftCore Models.swift.
@@ -150,6 +153,9 @@ type Health struct {
 
 type Identity struct {
 	DirectSPKISHA256 []string `json:"direct_spki_sha256"`
+	// Pairing is the pairing payload the gateway would print now, only on the direct listener (see
+	// docs/pairing.md); empty from an older gateway.
+	Pairing json.RawMessage `json:"pairing,omitempty"`
 }
 
 // Token is the device token (the only secret on this machine; never the password).

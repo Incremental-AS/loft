@@ -59,10 +59,10 @@ jobs:
       - name: nfpm
         run: GOBIN="$HOME/tools/bin" go install github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.48.0
       - name: Packages
-        run: VERSION=0.2.0 scripts/package.sh
+        run: VERSION=0.2.2 scripts/package.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: loft-linux-0.2.0
+          name: loft-linux-0.2.2
           path: |
             linux/dist/*.deb
             linux/dist/*.rpm

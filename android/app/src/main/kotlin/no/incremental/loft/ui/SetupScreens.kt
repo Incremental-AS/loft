@@ -318,3 +318,48 @@ fun gatewayGuideUrl(l: java.util.Locale): String {
     }
     return "https://loft.incremental.no$prefix/gateway/"
 }
+
+/** host:port of an https origin, as the confirm screen shows it. */
+private fun hostPort(origin: String): String = origin.removePrefix("https://")
+
+/**
+ * The question every pairing link asks (0.2.x security update): the gateway's name, home address, outside address and key
+ * fingerprint, and whether the old sign-in goes. Pair is enabled once the signed-in gateway has been asked.
+ */
+@Composable
+fun PairingConfirmDialog(vm: MainViewModel, p: no.incremental.loft.core.Pairing) {
+    val plan = vm.pendingPlan
+    AlertDialog(
+        onDismissRequest = { vm.cancelPendingPairing() },
+        title = { Text(stringResource(R.string.pair_replace_title, p.name)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(R.string.pair_home, hostPort(p.lanUrl)), Modifier.testTag("pairHome"))
+                val pub = p.publicUrl
+                Text(
+                    when {
+                        pub == null -> stringResource(R.string.pair_outside_none)
+                        p.publicMode == no.incremental.loft.core.PublicMode.DIRECT -> stringResource(R.string.pair_outside_direct, hostPort(pub))
+                        else -> stringResource(R.string.pair_outside_tunnel, hostPort(pub))
+                    },
+                    Modifier.testTag("pairOutside"),
+                )
+                Text(stringResource(R.string.pair_fingerprint, no.incremental.loft.core.PairingLinks.fingerprint(p)),
+                    Modifier.testTag("pairFingerprint"), fontFamily = FontFamily.Monospace)
+                when (plan) {
+                    null -> Text(stringResource(R.string.pair_checking), Modifier.testTag("pairChecking"))
+                    is no.incremental.loft.core.LinkPlan.Replace -> Text(stringResource(R.string.pair_replace_body, plan.old.name),
+                        Modifier.testTag("pairSignsOut"), color = MaterialTheme.colorScheme.error)
+                    is no.incremental.loft.core.LinkPlan.Keep -> Text(stringResource(R.string.pair_stays_signed_in), Modifier.testTag("pairKeeps"))
+                    is no.incremental.loft.core.LinkPlan.Pair -> {}
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { vm.confirmPendingPairing() }, enabled = plan != null, modifier = Modifier.testTag("confirmPair")) {
+                Text(stringResource(R.string.pair_replace_confirm))
+            }
+        },
+        dismissButton = { TextButton(onClick = { vm.cancelPendingPairing() }) { Text(stringResource(R.string.cancel)) } },
+    )
+}

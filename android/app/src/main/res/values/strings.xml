@@ -24,6 +24,14 @@
     <string name="pair_replace_title">Pair with “%1$s”?</string>
     <string name="pair_replace_body">This phone is paired with %1$s. If you pair with another gateway, you\'ll be signed out of %1$s.</string>
     <string name="pair_replace_confirm">Pair</string>
+    <!-- The pairing confirm (0.2.x security update). English only: the other languages fall back to it. -->
+    <string name="pair_home">At home: %1$s</string>
+    <string name="pair_outside_tunnel">Away from home: %1$s, through a tunnel. Sign in at home first.</string>
+    <string name="pair_outside_direct">Away from home: %1$s, straight to the gateway.</string>
+    <string name="pair_outside_none">Away from home: not set up. Loft works on the home network only.</string>
+    <string name="pair_fingerprint">Key fingerprint: %1$s</string>
+    <string name="pair_stays_signed_in">Your gateway confirmed this. You stay signed in.</string>
+    <string name="pair_checking">Checking with your gateway…</string>
     <string name="pair_continue">Continue</string>
     <string name="pair_scan_title">Scan the pairing code</string>
     <string name="pair_scan_body">Point the camera at the code loft-gateway pair shows.</string>

@@ -58,7 +58,8 @@ func cmdPair(args []string) error {
 	fl := flag.NewFlagSet("pair", flag.ContinueOnError)
 	manual := fl.Bool("manual", false, "pair with an address and a key pin typed by hand")
 	standby := fl.String("standby-pin", "", "with --manual: the standby key pin as well")
-	replace := fl.Bool("replace", false, "pair with another gateway (signs this computer out)")
+	yes := fl.Bool("yes", false, "go ahead without asking (scripts; the gateway is still checked)")
+	replace := fl.Bool("replace", false, "with --yes: sign this computer out of the gateway it is signed in to, if the link needs it")
 	login := fl.Bool("login", false, "sign in right after pairing")
 	if err := fl.Parse(reorder(args, map[string]bool{"standby-pin": true})); err != nil {
 		return err
@@ -81,26 +82,45 @@ func cmdPair(args []string) error {
 	if err != nil {
 		return err
 	}
-	if old := e.cfg.Pairing; old != nil && e.cfg.Account != nil && old.LAN != p.LAN && !*replace {
-		return needUser("this computer is signed in to %q. Run `loft logout` first, or pair with --replace.", old.Name)
+	// 0.2.x security update: a link for the gateway this computer is signed in to
+	// changes the pins, outside address or mode only to what that gateway answers over its pinned home address;
+	// anything else is a new pairing, which signs out of the old gateway first. Nothing changes before the yes.
+	old := e.cfg.Pairing
+	signedIn := old != nil && e.cfg.Account != nil
+	var confirmed *pairing.Pairing
+	if signedIn && !pairing.SameRoutes(old, p) {
+		fmt.Println("Checking with your gateway…")
+		if c, _, err := e.client(false); err == nil {
+			ctx, cancel := ctxTimeout(6 * time.Second)
+			if id, err := c.HomeIdentity(ctx); err == nil {
+				confirmed, _ = pairing.FromJSON(id.Pairing)
+			}
+			cancel()
+		}
 	}
-	if old := e.cfg.Pairing; old != nil && old.LAN != p.LAN && e.cfg.Account != nil {
+	plan := pairing.PlanLink(old, signedIn, p, confirmed)
+	showPlan(plan)
+	switch {
+	case *yes && plan.Kind == pairing.PlanReplace && !*replace:
+		return needUser("this computer is signed in to %q. Run `loft logout` first, or pair with --replace.", old.Name)
+	case *yes:
+	case !term.IsTerminal(int(os.Stdin.Fd())):
+		return needUser("Open the pairing link in a terminal to confirm it, or run: loft pair LINK --yes")
+	case !askNo("Go ahead? [y/N]"):
+		fmt.Println("Nothing changed.")
+		return nil
+	}
+	if plan.Kind == pairing.PlanReplace {
 		if err := logout(e, true); err != nil {
 			return err
 		}
 	}
+	p = plan.Pairing
 	e.cfg.Pairing = p
 	if err := e.cfg.Save(); err != nil {
 		return err
 	}
-	fmt.Printf("Paired with %q.\n  Home address:    %s (key pinned)\n", p.Name, p.LAN)
-	if p.Pub != "" {
-		how := "through a tunnel: files only, sign in at home"
-		if p.Mode == pairing.ModeDirect {
-			how = "direct, key pinned"
-		}
-		fmt.Printf("  Outside address: %s (%s)\n", p.Pub, how)
-	}
+	fmt.Printf("Paired with %q.\n", p.Name)
 	c, _, err := e.client(false)
 	if err != nil {
 		return err
@@ -114,13 +134,45 @@ func cmdPair(args []string) error {
 	} else {
 		fmt.Println("  The home address doesn't answer from here right now.")
 	}
-	if *login || (e.cfg.Account == nil && term.IsTerminal(int(os.Stdin.Fd())) && askYes("Sign in now?")) {
+	if e.cfg.Account == nil && (*login || (term.IsTerminal(int(os.Stdin.Fd())) && askYes("Sign in now?"))) {
 		return cmdLogin(nil)
 	}
 	if e.cfg.Account == nil {
 		fmt.Println("Next: loft login")
 	}
 	return nil
+}
+
+// showPlan prints what a pairing link holds and what it does: the gateway's name, home address, outside address,
+// key fingerprint, and whether the old sign-in goes or stays.
+func showPlan(plan pairing.Plan) {
+	p := plan.Pairing
+	host := func(u string) string { return strings.TrimPrefix(u, "https://") }
+	fmt.Printf("Pair with “%s”?\n", p.Name)
+	fmt.Printf("  At home: %s\n", host(p.LAN))
+	switch {
+	case p.Pub == "":
+		fmt.Println("  Away from home: not set up. Loft works on the home network only.")
+	case p.Mode == pairing.ModeDirect:
+		fmt.Printf("  Away from home: %s, straight to the gateway.\n", host(p.Pub))
+	default:
+		fmt.Printf("  Away from home: %s, through a tunnel. Sign in at home first.\n", host(p.Pub))
+	}
+	fmt.Printf("  Key fingerprint: %s\n", p.Fingerprint())
+	switch plan.Kind {
+	case pairing.PlanReplace:
+		fmt.Printf("This computer is paired with %s. If you go ahead, you'll be signed out of %s first.\n", plan.Old.Name, plan.Old.Name)
+	case pairing.PlanKeep:
+		fmt.Println("Your gateway confirmed this. You stay signed in.")
+	}
+}
+
+// askNo is askYes with no as the answer to a bare Enter: for questions where yes changes something.
+func askNo(q string) bool {
+	fmt.Printf("%s ", q)
+	line, _ := bufio.NewReader(os.Stdin).ReadString('\n')
+	line = strings.ToLower(strings.TrimSpace(line))
+	return line == "y" || line == "yes" || line == "j" || line == "ja"
 }
 
 func askYes(q string) bool {

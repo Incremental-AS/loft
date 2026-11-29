@@ -130,7 +130,11 @@ data class DeleteResponse(val result: String, @SerialName("superseded_by") val s
 data class Health(val service: String = "", val route: String = "")
 
 @Serializable
-data class Identity(@SerialName("direct_spki_sha256") val directSpkiSha256: List<String> = emptyList())
+data class Identity(
+    @SerialName("direct_spki_sha256") val directSpkiSha256: List<String> = emptyList(),
+    /** The pairing payload the gateway would print now; only on the direct listener (docs/pairing.md). */
+    val pairing: kotlinx.serialization.json.JsonObject? = null,
+)
 
 /** Gateway error body `{"error": "<code>", ...}` plus the HTTP status. */
 data class ApiError(

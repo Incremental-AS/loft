@@ -24,7 +24,7 @@ import (
 )
 
 // Version is the client version sent in the User-Agent.
-var Version = "0.2.0"
+var Version = "0.2.2"
 
 // Route the client is using.
 type Route string
@@ -461,6 +461,18 @@ func (c *Client) RefreshPins(ctx context.Context) ([]string, error) {
 		cb(id.DirectSPKISHA256)
 	}
 	return id.DirectSPKISHA256, nil
+}
+
+// HomeIdentity reads GET /v1/identity over the pinned home address only (the stored pins; never the outside
+// address, never a fallback), for what the gateway itself says a pairing link for it holds (see
+// pairing.PlanLink).
+func (c *Client) HomeIdentity(ctx context.Context) (*Identity, error) {
+	var id Identity
+	if err := c.call(ctx, &id, request{method: "GET", path: "v1/identity", noAuth: true, route: RouteDirect,
+		timeout: 5 * time.Second}); err != nil {
+		return nil, err
+	}
+	return &id, nil
 }
 
 // ── auth ────────────────────────────────────────────────────────────────────

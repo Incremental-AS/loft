@@ -13,7 +13,7 @@ import (
 )
 
 // version is set at build time (-ldflags "-X main.version=…").
-var version = "0.2.0"
+var version = "0.2.2"
 
 const usage = `Loft: your NAS folders in ~/Loft, through your own Loft gateway.
 

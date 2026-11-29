@@ -13,7 +13,7 @@ loft mount                                       # ~/Loft (or: systemctl --user 
 
 | Command | |
 |---|---|
-| `loft pair <link\|code>` | Pair with a gateway. Also `loft://pair#…` and the bare code. |
+| `loft pair <link\|code> [--yes [--replace]]` | Pair with a gateway. Also `loft://pair#…` and the bare code. It shows the gateway's name, home address, outside address and key fingerprint and asks first (`--yes` for scripts). On a signed-in computer a link changes the pins, outside address or mode only to what the gateway itself answers over its pinned home address; any other change is a new pairing that signs out of the old gateway first (with `--yes`, only together with `--replace`). |
 | `loft pair --manual <url> <pin>` | Pair by hand: the gateway's home address **and** its key pin. There is no address-only pairing. |
 | `loft login [--user U] [--password-stdin] [--share S --path P]` | Sign in. The password goes only to a pinned route (home address, or an outside address in `direct` mode); never through a tunnel. |
 | `loft logout [--force]` | Removes this computer on the gateway, deletes the token and the cache. Refuses while changes wait for upload. |

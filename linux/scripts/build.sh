@@ -3,7 +3,7 @@
 #   linux/scripts/build.sh            -> linux/dist/loft-linux-{amd64,arm64}/loft
 set -euo pipefail
 cd "$(dirname "$0")/.."
-VERSION=${VERSION:-0.2.0}
+VERSION=${VERSION:-0.2.2}
 ARCHES=${ARCHES:-amd64 arm64}
 for arch in $ARCHES; do
   out=dist/loft-linux-$arch/loft
